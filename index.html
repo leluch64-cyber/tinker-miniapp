@@ -1,0 +1,813 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BOUSH // TINKER CODE PORTRAIT [3/4]</title>
+    <!-- Загрузка Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Моноширинный шрифт JetBrains Mono для чёткого чтения кода -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-dark: #05070a;
+            --tinker-gold: #ffd54f;
+            --tinker-cyan: #00e5ff;
+            --tinker-red: #c65344;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Лёгкие CRT-сканлайны */
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 40;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.22) 50%
+            );
+            background-size: 100% 3px;
+            opacity: 0.55;
+        }
+
+        /* Виньетка по краям */
+        .vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 39;
+            background: radial-gradient(circle at center, transparent 46%, rgba(0, 0, 0, 0.85) 100%);
+        }
+
+        /* Переключение экранов */
+        .screen {
+            position: fixed;
+            inset: 0;
+            transition: opacity 0.55s ease, visibility 0.55s ease;
+        }
+
+        .screen.hidden-screen {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        /* Мигающий курсор терминала */
+        .cursor-blink {
+            display: inline-block;
+            width: 8px;
+            height: 1.05em;
+            background: var(--tinker-gold);
+            vertical-align: middle;
+            margin-left: 4px;
+            box-shadow: 0 0 8px var(--tinker-gold);
+            animation: blink 0.85s infinite;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        /* Кнопка старта */
+        .launch-btn {
+            background: rgba(255, 213, 79, 0.12);
+            border: 1px solid var(--tinker-gold);
+            color: var(--tinker-gold);
+            box-shadow: 0 0 22px rgba(255, 213, 79, 0.3), inset 0 0 12px rgba(255, 213, 79, 0.14);
+            transition: all 0.22s ease;
+        }
+
+        .launch-btn:hover {
+            background: rgba(255, 213, 79, 0.25);
+            box-shadow: 0 0 32px rgba(255, 213, 79, 0.6), inset 0 0 18px rgba(255, 213, 79, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .launch-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Компактные кнопки нижней панели */
+        .hud-btn {
+            background: rgba(10, 14, 22, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            color: #e2e8f0;
+            backdrop-filter: blur(8px);
+            transition: all 0.2s ease;
+        }
+
+        .hud-btn:hover {
+            border-color: var(--tinker-cyan);
+            color: var(--tinker-cyan);
+            box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+        }
+
+        .hud-btn.gold-accent {
+            border-color: rgba(255, 213, 79, 0.7);
+            color: var(--tinker-gold);
+            background: rgba(255, 213, 79, 0.1);
+        }
+
+        .hud-btn.gold-accent:hover {
+            background: rgba(255, 213, 79, 0.22);
+            box-shadow: 0 0 16px rgba(255, 213, 79, 0.45);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="crt-overlay"></div>
+    <div class="vignette"></div>
+
+    <!-- ЭКРАН 1: Стартовый терминал -->
+    <div id="bootScreen" class="screen flex items-center justify-center p-5 z-30 cursor-pointer">
+        <div class="w-full max-w-lg rounded-xl border border-amber-400/25 bg-[#05070a]/92 p-6 sm:p-8 shadow-2xl">
+            <div class="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800/90">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#c65344]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-[#ffd54f]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-[#00e5ff]"></span>
+                <span class="ml-2 text-[11px] text-slate-400 tracking-widest">BOUSH_EXOSUIT // 3/4_SCAN</span>
+            </div>
+
+            <div class="space-y-2 text-xs sm:text-sm leading-relaxed min-h-[104px]">
+                <div id="boot1" class="text-[#00e5ff] font-bold"></div>
+                <div id="boot2" class="text-[#ffd54f] font-bold"></div>
+                <div id="boot3" class="text-slate-300"></div>
+                <div id="boot4" class="text-emerald-400"></div>
+            </div>
+
+            <div id="bootCta" class="mt-7 flex flex-col sm:flex-row sm:items-center gap-3 opacity-0 transition-opacity duration-500">
+                <button id="launchBtn" type="button" class="launch-btn px-6 py-3 rounded-lg text-xs sm:text-sm font-extrabold tracking-widest flex items-center justify-center gap-2.5 cursor-pointer">
+                    <svg class="w-4 h-4 animate-[spin_5s_linear_infinite]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>ЗАПУСТИТЬ / REARM</span>
+                </button>
+                <span class="text-[11px] text-slate-500 text-center sm:text-left">или нажми в любом месте</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 2: Читаемый портрет Тинкера из кода -->
+    <div id="artScreen" class="screen hidden-screen z-10">
+        <canvas id="codeCanvas"></canvas>
+
+        <!-- Верхний статус -->
+        <div class="fixed top-3 left-4 right-4 flex items-center justify-between pointer-events-none z-20 text-[10px] sm:text-xs tracking-widest">
+            <div class="flex items-center gap-2 text-[#ffd54f]/90 font-bold">
+                <span class="w-2 h-2 rounded-full bg-[#ffd54f] shadow-[0_0_8px_#ffd54f] animate-pulse"></span>
+                <span id="statusLabel">BOUSH // CODE_READY</span>
+            </div>
+            <div id="sourceLabel" class="text-slate-400 hidden sm:block">VECTOR_3/4_MODEL</div>
+        </div>
+
+        <!-- Компактная панель управления снизу -->
+        <div class="fixed bottom-3 left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center gap-2 px-3 w-full max-w-2xl z-20">
+            <button id="rearmBtn" type="button" class="hud-btn gold-accent px-3 py-2 rounded-lg text-[11px] font-bold tracking-wider flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>REARM</span>
+            </button>
+
+            <button id="sizeBtn" type="button" class="hud-btn px-3 py-2 rounded-lg text-[11px] font-semibold tracking-wider cursor-pointer">
+                РАЗМЕР: <span id="sizeVal" class="text-[#00e5ff]">СРЕДНИЙ</span>
+            </button>
+
+            <button id="modeBtn" type="button" class="hud-btn px-3 py-2 rounded-lg text-[11px] font-semibold tracking-wider cursor-pointer">
+                РЕЖИМ: <span id="modeVal" class="text-[#ffd54f]">КОМАНДЫ</span>
+            </button>
+
+            <!-- Загрузка реального фото с устройства -->
+            <label for="photoInput" class="hud-btn px-3 py-2 rounded-lg text-[11px] font-semibold tracking-wider flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-[#00e5ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>ЗАГРУЗИТЬ ФОТО</span>
+            </label>
+            <input id="photoInput" type="file" accept="image/*" class="hidden">
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. НАСТРОЙКИ И СЛОВАРИ КОДА
+           ===================================================================== */
+        // Размеры сетки: достаточно крупные, чтобы символы и слова реально читались
+        const SIZE_PRESETS = [
+            { name: 'КРУПНЫЙ',   cols: 46, rows: 34, fontMul: 0.96 },
+            { name: 'СРЕДНИЙ',   cols: 62, rows: 46, fontMul: 0.95 },
+            { name: 'ДЕТАЛЬНЫЙ', cols: 82, rows: 60, fontMul: 0.94 }
+        ];
+
+        // Режимы содержимого строк кода
+        const CODE_MODES = [
+            {
+                name: 'КОМАНДЫ',
+                tokens: ['REARM', 'LASER', 'MARCH', 'ROCKET', 'BLINK', 'DAGON', 'SHIVA', 'HEX', 'EUREKA', 'BOUSH'],
+                continuous: 'REARM::LASER=>MARCH(ROCKET)::BLINK{DAGON,SHIVA,HEX}EUREKA!BOUSH_'
+            },
+            {
+                name: 'JS-КОД',
+                tokens: ['fn()', '=>', 'if()', '{}', 'let', 'run()', '0xFF', 'sync', 'void', 'true'],
+                continuous: 'fn(boush)=>{if(rearm){laser();march();blink();}return 0xFF;}'
+            },
+            {
+                name: 'БИНАРНЫЙ',
+                tokens: ['0101', '1010', '1100', '0011', '0110', '1001'],
+                continuous: '0101100101101010110011010101101001011001'
+            }
+        ];
+
+        let sizeIdx = 1; // По умолчанию СРЕДНИЙ — отличный баланс читаемости и детализации
+        let modeIdx = 0; // По умолчанию КОМАНДЫ ТИНКЕРА
+        let uploadedImage = null; // Если пользователь загрузит своё фото
+
+        let gridCells = [];
+        let animStart = 0;
+        let rafId = null;
+        let launched = false;
+
+        // DOM-элементы
+        const bootScreen = document.getElementById('bootScreen');
+        const artScreen = document.getElementById('artScreen');
+        const bootCta = document.getElementById('bootCta');
+        const launchBtn = document.getElementById('launchBtn');
+        const rearmBtn = document.getElementById('rearmBtn');
+        const sizeBtn = document.getElementById('sizeBtn');
+        const sizeVal = document.getElementById('sizeVal');
+        const modeBtn = document.getElementById('modeBtn');
+        const modeVal = document.getElementById('modeVal');
+        const photoInput = document.getElementById('photoInput');
+        const statusLabel = document.getElementById('statusLabel');
+        const sourceLabel = document.getElementById('sourceLabel');
+
+        const canvas = document.getElementById('codeCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Скрытый холст для отрисовки портрета или загруженного фото
+        const refCanvas = document.createElement('canvas');
+        const refCtx = refCanvas.getContext('2d', { willReadFrequently: true });
+
+        /* =====================================================================
+           2. СТАРТОВАЯ АНИМАЦИЯ ТЕРМИНАЛА
+           ===================================================================== */
+        const BOOT_LINES = [
+            { id: 'boot1', text: '> CONNECTING TO BOUSH_OPTICS [3/4 VIEW]...' },
+            { id: 'boot2', text: '> LOADING GOGGLES, GEAR & CHEST ARMOR' },
+            { id: 'boot3', text: '> MAPPING READABLE CODE MATRIX...' },
+            { id: 'boot4', text: '[STATUS] REARM_READY // PRESS START' }
+        ];
+
+        function typeLine(el, text, speed = 18) {
+            return new Promise(resolve => {
+                let i = 0;
+                const cur = document.createElement('span');
+                cur.className = 'cursor-blink';
+                el.appendChild(cur);
+                const t = setInterval(() => {
+                    if (i < text.length) {
+                        cur.insertAdjacentText('beforebegin', text[i++]);
+                    } else {
+                        clearInterval(t);
+                        resolve(cur);
+                    }
+                }, speed);
+            });
+        }
+
+        async function runBootSequence() {
+            let lastCur = null;
+            for (const line of BOOT_LINES) {
+                if (lastCur) lastCur.remove();
+                lastCur = await typeLine(document.getElementById(line.id), line.text, 16);
+                await new Promise(r => setTimeout(r, 120));
+            }
+            bootCta.classList.remove('opacity-0');
+        }
+
+        /* =====================================================================
+           3. ТОЧНАЯ ВЕКТОРНАЯ МОДЕЛЬ ТИНКЕРА ПО ФОТО (РАКУРС 3/4, КРУПНЫЙ ПЛАН)
+           ===================================================================== */
+        function drawTinkerFromPhoto(W, H) {
+            refCanvas.width = W;
+            refCanvas.height = H;
+            const c = refCtx;
+            c.clearRect(0, 0, W, H);
+
+            // Тёмный фон с едва заметным тёплым/холодным свечением позади
+            c.fillStyle = '#05070a';
+            c.fillRect(0, 0, W, H);
+
+            c.save();
+            const scale = Math.min(W / 600, H / 520);
+            c.translate(W / 2, H / 2);
+            c.scale(scale, scale);
+
+            // --- 1. ЗАДНЯЯ БЕЛАЯ/СЕРАЯ ДУГА ВОРОТНИКА СЛЕВА ---
+            c.fillStyle = '#b0bec5';
+            c.beginPath();
+            c.ellipse(-118, 25, 115, 155, -0.35, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = '#1b222c';
+            c.beginPath();
+            c.ellipse(-92, 22, 82, 125, -0.3, 0, Math.PI * 2);
+            c.fill();
+
+            // --- 2. КРАСНО-КИРПИЧНАЯ ШАПКА / ШЛЕМ ВВЕРХУ ---
+            const hatGrad = c.createRadialGradient(-25, -135, 25, -10, -75, 195);
+            hatGrad.addColorStop(0, '#d87062');
+            hatGrad.addColorStop(0.55, '#b85042');
+            hatGrad.addColorStop(1, '#6e2820');
+            c.fillStyle = hatGrad;
+            c.beginPath();
+            c.ellipse(-10, -68, 178, 138, -0.08, Math.PI * 0.96, Math.PI * 2.04);
+            c.quadraticCurveTo(155, 20, 65, -25);
+            c.quadraticCurveTo(-55, -65, -185, -35);
+            c.closePath();
+            c.fill();
+
+            // --- 3. ЛИЦО: СИРЕНЕВАЯ / ФИОЛЕТОВАЯ КОЖА (3/4, СМОТРИТ ВПРАВО-ВНИЗ) ---
+            const skinGrad = c.createRadialGradient(25, 20, 15, 10, 35, 125);
+            skinGrad.addColorStop(0, '#e0c6f7');
+            skinGrad.addColorStop(0.55, '#a88ec9');
+            skinGrad.addColorStop(1, '#5d4a78');
+            c.fillStyle = skinGrad;
+            c.beginPath();
+            c.moveTo(-115, -18);
+            c.lineTo(118, -32);
+            c.quadraticCurveTo(138, 45, 78, 118);
+            c.quadraticCurveTo(-15, 150, -108, 82);
+            c.closePath();
+            c.fill();
+
+            // Крупный нос, направленный слегка вправо
+            c.fillStyle = '#c8a8ea';
+            c.beginPath();
+            c.moveTo(42, -26);
+            c.quadraticCurveTo(96, -12, 82, 16);
+            c.quadraticCurveTo(50, 26, 26, 12);
+            c.closePath();
+            c.fill();
+
+            // Ухмылка с зубами
+            c.fillStyle = '#4a355e';
+            c.beginPath();
+            c.moveTo(15, 34);
+            c.quadraticCurveTo(56, 46, 76, 28);
+            c.quadraticCurveTo(56, 62, 15, 34);
+            c.closePath();
+            c.fill();
+            c.fillStyle = '#f8fafc';
+            c.beginPath();
+            c.moveTo(22, 36);
+            c.quadraticCurveTo(52, 44, 68, 32);
+            c.quadraticCurveTo(52, 50, 22, 36);
+            c.closePath();
+            c.fill();
+
+            // Бородка под носом/ртом (синевато-серая щетина)
+            c.fillStyle = '#6c79a8';
+            c.beginPath();
+            c.moveTo(-55, 42);
+            c.quadraticCurveTo(35, 65, 92, 48);
+            c.lineTo(68, 128);
+            c.lineTo(-42, 125);
+            c.closePath();
+            c.fill();
+
+            // --- 4. ОГРОМНЫЕ КРУГЛЫЕ ОЧКИ В СВЕТЛО-СЕРОЙ / БЕЛОЙ ОПРАВЕ ---
+            const drawGoggle = (gx, gy, rx, ry, rot) => {
+                c.save();
+                c.translate(gx, gy);
+                c.rotate(rot);
+
+                // Светло-серая металлическая оправа (корпус)
+                const frameGrad = c.createLinearGradient(-rx, -ry, rx, ry);
+                frameGrad.addColorStop(0, '#eef2f6');
+                frameGrad.addColorStop(0.5, '#cbd5e1');
+                frameGrad.addColorStop(1, '#64748b');
+                c.fillStyle = frameGrad;
+                c.beginPath();
+                c.ellipse(0, 0, rx + 20, ry + 18, 0, 0, Math.PI * 2);
+                c.fill();
+
+                // Внутренний тёмный контур
+                c.fillStyle = '#475569';
+                c.beginPath();
+                c.ellipse(0, 0, rx + 5, ry + 5, 0, 0, Math.PI * 2);
+                c.fill();
+
+                // Ярко-жёлтая / золотая светящаяся линза
+                const lensGrad = c.createRadialGradient(-rx * 0.15, -ry * 0.15, 4, 0, 0, Math.max(rx, ry) * 1.1);
+                lensGrad.addColorStop(0, '#fffde7');
+                lensGrad.addColorStop(0.32, '#ffe066');
+                lensGrad.addColorStop(0.72, '#f59e0b');
+                lensGrad.addColorStop(1, '#b45309');
+                c.fillStyle = lensGrad;
+                c.beginPath();
+                c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+                c.fill();
+
+                // Оранжево-красные точки-датчики внутри линзы (как на фото)
+                const dots = [
+                    [-rx * 0.42, -ry * 0.12], [-rx * 0.22, -ry * 0.35], [rx * 0.08, -ry * 0.42],
+                    [rx * 0.38, -ry * 0.18], [rx * 0.32, ry * 0.24], [0, ry * 0.38],
+                    [-rx * 0.32, ry * 0.28], [0, 0], [rx * 0.18, ry * 0.05]
+                ];
+                c.fillStyle = '#ea580c';
+                for (const [dx, dy] of dots) {
+                    c.beginPath();
+                    c.arc(dx, dy, Math.max(3, rx * 0.095), 0, Math.PI * 2);
+                    c.fill();
+                }
+
+                c.restore();
+            };
+
+            // Левый (ближний) глаз крупнее
+            drawGoggle(-28, -32, 62, 50, -0.14);
+            // Правый (дальний в перспективе 3/4) глаз чуть меньше
+            drawGoggle(118, -58, 48, 46, 0.12);
+
+            // --- 5. ДВЕ ИЗОГНУТЫЕ СЕРЫЕ ГОФРИРОВАННЫЕ ТРУБКИ НАД ШАПКОЙ ---
+            const drawSegmentedTube = (points, radius) => {
+                c.strokeStyle = '#64748b';
+                c.lineWidth = radius * 2;
+                c.lineCap = 'round';
+                c.lineJoin = 'round';
+                c.beginPath();
+                c.moveTo(points[0][0], points[0][1]);
+                for (let i = 1; i < points.length; i++) {
+                    c.lineTo(points[i][0], points[i][1]);
+                }
+                c.stroke();
+
+                c.strokeStyle = '#cbd5e1';
+                c.lineWidth = radius * 1.15;
+                c.stroke();
+
+                // Кольца-сегменты (гофра)
+                c.strokeStyle = '#475569';
+                c.lineWidth = 4;
+                c.setLineDash([4, 16]);
+                c.stroke();
+                c.setLineDash([]);
+            };
+
+            // Левая верхняя трубка
+            drawSegmentedTube([[-52, -78], [-112, -162], [-30, -212], [18, -198]], 16);
+            // Правая верхняя трубка
+            drawSegmentedTube([[98, -96], [85, -172], [25, -205], [-18, -198]], 15);
+
+            // --- 6. МАССИВНАЯ СЕРАЯ ШЕСТЕРЁНКА СЛЕВА НА ВИСКЕ ---
+            c.save();
+            c.translate(-165, -22);
+            c.rotate(-0.18);
+            const gearColor = '#94a3b8';
+            c.fillStyle = gearColor;
+            // Зубья шестерёнки
+            const teeth = 10;
+            for (let i = 0; i < teeth; i++) {
+                c.save();
+                c.rotate((i * Math.PI * 2) / teeth);
+                c.fillRect(-13, -72, 26, 28);
+                c.restore();
+            }
+            // Внешнее кольцо
+            const gGrad = c.createRadialGradient(-10, -10, 10, 0, 0, 56);
+            gGrad.addColorStop(0, '#cbd5e1');
+            gGrad.addColorStop(1, '#475569');
+            c.fillStyle = gGrad;
+            c.beginPath();
+            c.arc(0, 0, 56, 0, Math.PI * 2);
+            c.fill();
+            // Жёлто-оранжевая трубка, выходящая влево из центра шестерёнки
+            c.fillStyle = '#eab308';
+            c.fillRect(-105, -14, 98, 28);
+            c.fillStyle = '#fef08a';
+            c.fillRect(-105, -8, 98, 8);
+            c.restore();
+
+            // --- 7. ТЯЖЁЛЫЙ МЕТАЛЛИЧЕСКИЙ ВОРОТНИК / НАГРУДНИК С ЗУБЦАМИ ---
+            const armorGrad = c.createLinearGradient(0, 40, 0, 225);
+            armorGrad.addColorStop(0, '#94a3b8');
+            armorGrad.addColorStop(0.5, '#64748b');
+            armorGrad.addColorStop(1, '#334155');
+            c.fillStyle = armorGrad;
+            c.beginPath();
+            c.moveTo(-165, 118);
+            c.lineTo(-105, 58);   // зубец 1
+            c.lineTo(-55, 102);   // вырез
+            c.lineTo(-5, 58);     // зубец 2
+            c.lineTo(48, 98);     // вырез
+            c.lineTo(118, 45);    // зубец 3
+            c.lineTo(185, 88);    // зубец 4
+            c.lineTo(145, 198);
+            c.lineTo(10, 228);
+            c.lineTo(-125, 192);
+            c.closePath();
+            c.fill();
+
+            // Заклёпки на металлической броне
+            c.fillStyle = '#cbd5e1';
+            const rivets = [[38, 128], [32, 178], [102, 118], [94, 162], [-25, 138]];
+            for (const [rx, ry] of rivets) {
+                c.beginPath();
+                c.arc(rx, ry, 7, 0, Math.PI * 2);
+                c.fill();
+            }
+
+            // Цилиндрическая трубка от левой части к центру воротника
+            c.save();
+            c.translate(-12, 85);
+            c.rotate(-0.32);
+            c.fillStyle = '#64748b';
+            c.fillRect(-26, -42, 52, 108);
+            c.fillStyle = '#94a3b8';
+            c.fillRect(-30, -48, 60, 18);
+            c.restore();
+
+            // Круглое тёмное сопло / ствол слева внизу
+            c.save();
+            c.translate(-112, 148);
+            c.rotate(-0.2);
+            c.fillStyle = '#94a3b8';
+            c.beginPath();
+            c.ellipse(0, 0, 52, 42, 0, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = '#090b10';
+            c.beginPath();
+            c.ellipse(0, 0, 31, 25, 0, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+
+            // --- 8. ЖЁЛТЫЙ КРАЙ БРОНИ В ЛЕВОМ НИЖНЕМ УГЛУ ---
+            c.fillStyle = '#facc15';
+            c.beginPath();
+            c.moveTo(-300, 155);
+            c.lineTo(-148, 196);
+            c.lineTo(-182, 270);
+            c.lineTo(-300, 270);
+            c.closePath();
+            c.fill();
+
+            c.restore();
+        }
+
+        /* =====================================================================
+           4. ПОСТРОЕНИЕ ЧИТАЕМОЙ СЕТКИ КОДА (ИЗ МОДЕЛИ ИЛИ ЗАГРУЖЕННОГО ФОТО)
+           ===================================================================== */
+        function buildCodeGrid() {
+            const preset = SIZE_PRESETS[sizeIdx];
+            const mode = CODE_MODES[modeIdx];
+            const cols = preset.cols;
+            const rows = preset.rows;
+
+            if (uploadedImage) {
+                refCanvas.width = cols;
+                refCanvas.height = rows;
+                refCtx.fillStyle = '#05070a';
+                refCtx.fillRect(0, 0, cols, rows);
+
+                // Вписываем загруженное фото с сохранением пропорций
+                const imgRatio = uploadedImage.width / uploadedImage.height;
+                const gridRatio = cols / rows;
+                let dw = cols, dh = rows, dx = 0, dy = 0;
+                if (imgRatio > gridRatio) {
+                    dh = cols / imgRatio;
+                    dy = (rows - dh) / 2;
+                } else {
+                    dw = rows * imgRatio;
+                    dx = (cols - dw) / 2;
+                }
+                refCtx.drawImage(uploadedImage, dx, dy, dw, dh);
+                sourceLabel.textContent = 'PHOTO_MODE // 1:1';
+            } else {
+                drawTinkerFromPhoto(cols, rows);
+                sourceLabel.textContent = 'VECTOR_3/4_MODEL';
+            }
+
+            const pixels = refCtx.getImageData(0, 0, cols, rows).data;
+            gridCells = [];
+
+            // Центр жёлтых линз очков (для волны появления)
+            const goggleCx = cols * 0.48;
+            const goggleCy = rows * 0.41;
+
+            let charCursor = 0;
+
+            for (let y = 0; y < rows; y++) {
+                for (let x = 0; x < cols; x++) {
+                    const i = (y * cols + x) * 4;
+                    const r = pixels[i];
+                    const g = pixels[i + 1];
+                    const b = pixels[i + 2];
+
+                    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                    if (lum < 0.08) continue;
+
+                    const ch = mode.continuous[charCursor % mode.continuous.length];
+                    charCursor++;
+
+                    const dist = Math.hypot((x - goggleCx) / cols, (y - goggleCy) / rows);
+                    const delay = dist * 1.9 + Math.random() * 0.15;
+
+                    // Особое свечение для жёлтых линз и самых ярких областей
+                    const isGlowing = lum > 0.72 || (r > 200 && g > 165 && b < 110);
+
+                    gridCells.push({
+                        gx: x,
+                        gy: y,
+                        r, g, b,
+                        lum,
+                        char: ch,
+                        isGlowing,
+                        delay,
+                        seed: Math.random() * 100
+                    });
+                }
+            }
+        }
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        /* =====================================================================
+           5. ЦИКЛ ОТРИСОВКИ
+           ===================================================================== */
+        function renderLoop(ts) {
+            if (!animStart) animStart = ts;
+            const elapsed = (ts - animStart) / 1000;
+
+            const W = canvas.getBoundingClientRect().width;
+            const H = canvas.getBoundingClientRect().height;
+            const preset = SIZE_PRESETS[sizeIdx];
+            const mode = CODE_MODES[modeIdx];
+
+            ctx.fillStyle = '#05070a';
+            ctx.fillRect(0, 0, W, H);
+
+            // Вычисляем размеры ячеек под экран так, чтобы символы были крупными и читаемыми
+            const availW = W * 0.94;
+            const availH = H * 0.80;
+            const cellW = Math.min(availW / preset.cols, (availH / preset.rows) * 0.78);
+            const cellH = cellW / 0.78;
+
+            const totalW = preset.cols * cellW;
+            const totalH = preset.rows * cellH;
+            const offsetX = (W - totalW) / 2;
+            const offsetY = (H - totalH) / 2 - 12;
+
+            const fontSize = Math.max(8, cellH * preset.fontMul);
+            ctx.font = `700 ${fontSize}px "JetBrains Mono", "Fira Code", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            let shown = 0;
+
+            for (let i = 0; i < gridCells.length; i++) {
+                const cell = gridCells[i];
+                const age = elapsed - cell.delay;
+                if (age <= 0) continue;
+
+                shown++;
+                let alpha = Math.min(1, age / 0.32);
+
+                // Эффект «дыхания» и редкой смены символов
+                let ch = cell.char;
+                if (Math.sin(elapsed * 3.8 + cell.seed) > 0.985) {
+                    ch = mode.continuous[(Math.floor(elapsed * 10) + i) % mode.continuous.length];
+                }
+                alpha *= 0.88 + 0.12 * Math.sin(elapsed * 3.2 + cell.seed * 0.25);
+
+                const px = offsetX + cell.gx * cellW + cellW / 2;
+                const py = offsetY + cell.gy * cellH + cellH / 2;
+
+                ctx.fillStyle = `rgba(${cell.r}, ${cell.g}, ${cell.b}, ${alpha})`;
+
+                if (cell.isGlowing) {
+                    ctx.shadowColor = `rgb(${cell.r}, ${cell.g}, ${cell.b})`;
+                    ctx.shadowBlur = Math.max(6, fontSize * 0.95);
+                } else {
+                    ctx.shadowBlur = 0;
+                }
+
+                ctx.fillText(ch, px, py);
+            }
+
+            ctx.shadowBlur = 0;
+
+            if (gridCells.length > 0 && shown >= gridCells.length) {
+                statusLabel.textContent = 'BOUSH // ONLINE';
+            } else {
+                const pct = gridCells.length ? Math.floor((shown / gridCells.length) * 100) : 0;
+                statusLabel.textContent = `BOUSH // SYNC_${pct}%`;
+            }
+
+            rafId = requestAnimationFrame(renderLoop);
+        }
+
+        /* =====================================================================
+           6. ОБРАБОТЧИКИ СОБЫТИЙ
+           ===================================================================== */
+        function startApp() {
+            if (launched) return;
+            launched = true;
+            bootScreen.classList.add('hidden-screen');
+            artScreen.classList.remove('hidden-screen');
+            resizeCanvas();
+            buildCodeGrid();
+            animStart = 0;
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(renderLoop);
+        }
+
+        function rearm() {
+            animStart = 0;
+            statusLabel.textContent = 'BOUSH // REARMING...';
+        }
+
+        bootScreen.addEventListener('click', startApp);
+        launchBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            startApp();
+        });
+
+        rearmBtn.addEventListener('click', rearm);
+
+        sizeBtn.addEventListener('click', () => {
+            sizeIdx = (sizeIdx + 1) % SIZE_PRESETS.length;
+            sizeVal.textContent = SIZE_PRESETS[sizeIdx].name;
+            buildCodeGrid();
+            rearm();
+        });
+
+        modeBtn.addEventListener('click', () => {
+            modeIdx = (modeIdx + 1) % CODE_MODES.length;
+            modeVal.textContent = CODE_MODES[modeIdx].name;
+            buildCodeGrid();
+            rearm();
+        });
+
+        // Загрузка собственного фото с устройства
+        photoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    uploadedImage = img;
+                    buildCodeGrid();
+                    rearm();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        window.addEventListener('resize', () => {
+            if (launched) resizeCanvas();
+        });
+
+        window.onload = function () {
+            runBootSequence();
+        };
+    </script>
+</body>
+</html>
+```
